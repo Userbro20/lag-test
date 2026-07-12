@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Device Stress Test — Find Your Limit</title>
+    <style>
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: rgba(20, 20, 35, 0.85);
+            --accent: #6c5ce7;
+            --accent-glow: rgba(108, 92, 231, 0.4);
+            --accent-alt: #00cec9;
+            --accent-alt-glow: rgba(0, 206, 201, 0.3);
+            --danger: #ff6b6b;
+            --danger-glow: rgba(255, 107, 107, 0.4);
+            --warning: #feca57;
+            --warning-glow: rgba(254, 202, 87, 0.3);
+            --success: #00b894;
+            --success-glow: rgba(0, 184, 148, 0.3);
+            --text-primary: #e8e8f0;
+            --text-secondary: #8888a0;
+            --text-dim: #55556a;
+            --border: rgba(255, 255, 255, 0.06);
+            --glass: rgba(255, 255, 255, 0.03);
+            --radius: 16px;
+            --radius-sm: 10px;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(ellipse at 20% 20%, rgba(108, 92, 231, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 80%, rgba(0, 206, 201, 0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 0%, var(--bg-primary) 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 40px 24px 80px;
+        }
+
+        /* ── Header ── */
+        .header {
+            text-align: center;
+            margin-bottom: 48px;
+        }
+
+        .header-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 16px;
+            border-radius: 999px;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            font-size: 12px;
+            color: var(--accent-alt);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .header-badge .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent-alt);
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.7); }
+        }
+
+        .header h1 {
+            font-size: clamp(2rem, 5vw, 3.2rem);
+            font-weight: 800;
+            letter-spacing: -1px;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent) 50%, var(--accent-alt) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 12px;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.05rem;
+            max-width: 520px;
+            margin: 0 auto;
+        }
+
+        /* ── Cards ── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px;
+            margin-bottom: 24px;
+            backdrop-filter: blur(20px);
+            box-shadow: var(--shadow);
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: rgba(108, 92, 231, 0.15);
+        }
+
+        .card-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title svg {
+            width: 14px;
+            height: 14px;
+            opacity: 0.5;
+        }
+
+        /* ── Controls ── */
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 32px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+            letter-spacing: 0.3px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #8b7cf7);
+            color: #fff;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 28px var(--accent-glow);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger), #ee5a5a);
+            color: #fff;
+            box-shadow: 0 4px 20px var(--danger-glow);
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 28px var(--danger-glow);
+        }
+
+        .btn-secondary {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            display: none;
+        }
+
+        .btn.loading .spinner {
+            display: block;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* ── Diagnostics Grid ── */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .stat-box {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .stat-box::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: var(--stat-color, var(--accent));
+            opacity: 0.6;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: var(--stat-color, var(--text-primary));
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stat-sub {
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+
+        /* ── FPS Bar ── */
+        .fps-bar-container {
+            margin-top: 12px;
+        }
+
+        .fps-bar-track {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .fps-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.15s ease, background 0.3s ease;
+            background: var(--success);
+        }
+
+        .fps-bar-fill.warning { background: var(--warning); }
+        .fps-bar-fill.danger { background: var(--danger); }
+
+        /* ── Log ── */
+        .log-area {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 16px;
+            height: 220px;
+            overflow-y: auto;
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 12px;
+            line-height: 1.8;
+            color: var(--text-secondary);
+            scroll-behavior: smooth;
+        }
+
+        .log-area::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .log-area::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .log-area::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 3px;
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 10px;
+            padding: 2px 0;
+            animation: log-in 0.2s ease-out;
+        }
+
+        @keyframes log-in {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .log-time {
+            color: var(--text-dim);
+            flex-shrink: 0;
+        }
+
+        .log-msg.info { color: var(--accent); }
+        .log-msg.warn { color: var(--warning); }
+        .log-msg.error { color: var(--danger); }
+        .log-msg.success { color: var(--success); }
+        .log-msg.dim { color: var(--text-dim); }
+
+        /* ── Stress Visualizer ── */
+        .visualizer {
+            position: relative;
+            width: 100%;
+            height: 180px;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border);
+        }
+
+        .visualizer canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* ── Progress / Level ── */
+        .level-display {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .level-ring {
+            position: relative;
+            width: 72px;
+            height: 72px;
+            flex-shrink: 0;
+        }
+
+        .level-ring svg {
+            transform: rotate(-90deg);
+            width: 72px;
+            height: 72px;
+        }
+
+        .level-ring .ring-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.05);
+            stroke-width: 5;
+        }
+
+        .level-ring .ring-fill {
+            fill: none;
+            stroke: var(--accent);
+            stroke-width: 5;
+            stroke-linecap: round;
+            stroke-dasharray: 188.5;
+            stroke-dashoffset: 188.5;
+            transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;
+        }
+
+        .level-ring .level-number {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .level-info h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        .level-info p {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        /* ── Phase Bar ── */
+        .phase-bar {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 24px;
+        }
+
+        .phase-seg {
+            flex: 1;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.06);
+            transition: background 0.4s ease;
+        }
+
+        .phase-seg.active {
+            background: var(--accent);
+        }
+
+        .phase-seg.done {
+            background: var(--success);
+        }
+
+        /* ── Results ── */
+        .results-card {
+            display: none;
+        }
+
+        .results-card.visible {
+            display: block;
+            animation: card-in 0.4s ease-out;
+        }
+
+        @keyframes card-in {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-hero {
+            text-align: center;
+            padding: 20px 0 28px;
+        }
+
+        .result-hero .big-score {
+            font-size: 4rem;
+            font-weight: 900;
+            letter-spacing: -2px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-alt));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .result-hero .verdict {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .result-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+        }
+
+        .result-stat {
+            text-align: center;
+            padding: 16px 12px;
+            border-radius: var(--radius-sm);
+            background: var(--glass);
+            border: 1px solid var(--border);
+        }
+
+        .result-stat .rs-val {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .result-stat .rs-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+
+        /* ── Stress Canvas Overlay ── */
+        .stress-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .stress-overlay.active {
+            display: block;
+        }
+
+        .stress-overlay canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ── Notification Toast ── */
+        .toast {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 200;
+            padding: 14px 22px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            font-size: 14px;
+            font-weight: 600;
+            transform: translateX(120%);
+            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast.warn { border-left: 3px solid var(--warning); color: var(--warning); }
+        .toast.error { border-left: 3px solid var(--danger); color: var(--danger); }
+        .toast.info { border-left: 3px solid var(--accent); color: var(--accent); }
+
+        /* ── Footer ── */
+        .footer {
+            text-align: center;
+            padding: 40px 0 0;
+            color: var(--text-dim);
+            font-size: 13px;
+        }
+
+        .footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 600px) {
+            .container { padding: 24px 16px 60px; }
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+            .controls { flex-direction: column; }
+            .controls .btn { width: 100%; }
+            .level-display { flex-direction: column; text-align: center; }
+        }
+
+        /* ── Animations ── */
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px var(--accent-glow); }
+            50% { box-shadow: 0 0 40px var(--accent-glow), 0 0 60px rgba(108, 92, 231, 0.15); }
+        }
+
+        .testing-active .btn-primary {
+            animation: glow-pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px); }
+            75% { transform: translateX(3px); }
+        }
+
+        .device-struggling {
+            animation: shake 0.15s linear infinite;
+        }
+
+        /* ── Tab Navigation ── */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 20px;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 4px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn.active {
+            background: rgba(108, 92, 231, 0.15);
+            color: var(--accent);
+        }
+
+        .tab-btn:hover:not(.active) {
+            color: var(--text-primary);
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+            animation: card-in 0.25s ease-out;
+        }
+
+        /* ── Tooltip ── */
+        .info-tip {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-dim);
+            font-size: 10px;
+            cursor: help;
+        }
+
+        .info-tip::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            font-size: 12px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            z-index: 10;
+        }
+
+        .info-tip:hover::after {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Stress overlay canvas (for background particle load) -->
+    <div class="stress-overlay" id="stressOverlay">
+        <canvas id="overlayCanvas"></canvas>
+    </div>
+
+    <!-- Toast notifications -->
+    <div class="toast" id="toast"></div>
+
+    <div class="container" id="mainContainer">
+
+        <!-- Header -->
+        <header class="header">
+            <div class="header-badge">
+                <span class="dot"></span>
+                Stress Test v2.0
+            </div>
+            <h1>Device Stress Test</h1>
+            <p>Push your hardware to the breaking point. This test ramps up CPU, GPU, and memory pressure until your device says "enough."</p>
+        </header>
+
+        <!-- Control Panel -->
+        <div class="card" id="controlCard">
+            <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                Controls
+            </div>
+            <div class="controls">
+                <button class="btn btn-primary" id="btnStart" onclick="startTest()">
+                    <span class="spinner"></span>
+                    Start Stress Test
+                </button>
+                <button class="btn btn-danger" id="btnStop" onclick="stopTest()" disabled>
+                    Stop Test
+                </button>
+                <button class="btn btn-secondary" id="btnReset" onclick="resetAll()">
+                    Reset
+                </button>
+                <select id="testMode" style="
+                    padding: 14px 18px;
+                    border-radius: var(--radius-sm);
+                    border: 1px solid var(--border);
+                    background: var(--glass);
+                    color: var(--text-primary);
+                    font-size: 14px;
+                    cursor: pointer;
+                    backdrop-filter: blur(10px);
+                ">
+                    <option value="auto">Auto — Ramp Until Fail</option>
+                    <option value="cpu">CPU Only</option>
+                    <option value="gpu">GPU / Canvas Only</option>
+                    <option value="memory">Memory Only</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Level Display -->
+        <div class="card" id="levelCard">
+            <div class="level-display">
+                <div class="level-ring">
+                    <svg viewBox="0 0 72 72">
+                        <circle class="ring-bg" cx="36" cy="36" r="30"/>
+                        <circle class="ring-fill" id="levelRing" cx="36" cy="36" r="30"/>
+                    </svg>
+                    <div class="level-number" id="levelNum">0</div>
+                </div>
+                <div class="level-info">
+                    <h3 id="levelTitle">Idle — Ready to Go</h3>
+                    <p id="levelDesc">Press start to begin the stress test.</p>
+                </div>
+            </div>
+            <div class="phase-bar" id="phaseBar">
+                <div class="phase-seg" data-phase="0"></div>
+                <div class="phase-seg" data-phase="1"></div>
+                <div class="phase-seg" data-phase="2"></div>
+                <div class="phase-seg" data-phase="3"></div>
+                <div class="phase-seg" data-phase="4"></div>
+                <div class="phase-seg" data-phase="5"></div>
+                <div class="phase-seg" data-phase="6"></div>
+                <div class="phase-seg" data-phase="7"></div>
+                <div class="phase-seg" data-phase="8"></div>
+                <div class="phase-seg" data-phase="9"></div>
+            </div>
+        </div>
+
+        <!-- Live Stats -->
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-box" style="--stat-color: var(--accent);">
+                <div class="stat-label">FPS</div>
+                <div class="stat-value" id="statFps">—</div>
+                <div class="fps-bar-container">
+                    <div class="fps-bar-track">
+                        <div class="fps-bar-fill" id="fpsBarFill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="stat-box" style="--stat-color: var(--danger);">
+                <div class="stat-label">Frame Time</div>
+                <div class="stat-value" id="statFrameTime">—</div>
+                <div class="stat-sub">ms per frame</div>
+            </div>
+            <div class="stat-box" style="--stat-color: var(--warning);">
+                <div class="stat-label">CPU Load</div>
+                <div class="stat-value" id="statCpu">—</div>
+                <div class="stat-sub">estimated</div>
+            </div>
+            <div class="stat-box" style="--stat-color: var(--accent-alt);">
+                <div class="stat-label">Memory</div>
+                <div class="stat-value" id="statMem">—</div>
+                <div class="stat-sub" id="statMemSub">MB allocated</div>
+            </div>
+            <div class="stat-box" style="--stat-color: var(--success);">
+                <div class="stat-label">Elapsed</div>
+                <div class="stat-value" id="statTime">0:00</div>
+                <div class="stat-sub">test duration</div>
+            </div>
+            <div class="stat-box" style="--stat-color: #e056c0;">
+                <div class="stat-label">Score</div>
+                <div class="stat-value" id="statScore">0</div>
+                <div class="stat-sub">stress points</div>
+            </div>
+        </div>
+
+        <!-- Tabs: Visualizer / Log -->
+        <div class="card">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('viz')">Visualizer</button>
+                <button class="tab-btn" onclick="switchTab('log')">Diagnostic Log</button>
+            </div>
+            <div class="tab-panel active" id="tabViz">
+                <div class="visualizer">
+                    <canvas id="vizCanvas"></canvas>
+                </div>
+            </div>
+            <div class="tab-panel" id="tabLog">
+                <div class="log-area" id="logArea"></div>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div class="card results-card" id="resultsCard">
+            <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                Test Results
+            </div>
+            <div class="result-hero">
+                <div class="big-score" id="resultScore">0</div>
+                <div class="verdict" id="resultVerdict">—</div>
+            </div>
+            <div class="result-stats">
+                <div class="result-stat">
+                    <div class="rs-val" id="resultMaxLevel">0</div>
+                    <div class="rs-label">Max Level</div>
+                </div>
+                <div class="result-stat">
+                    <div class="rs-val" id="resultMinFps">—</div>
+                    <div class="rs-label">Min FPS</div>
+                </div>
+                <div class="result-stat">
+                    <div class="rs-val" id="resultMaxFrame">—</div>
+                    <div class="rs-label">Max Frame (ms)</div>
+                </div>
+                <div class="result-stat">
+                    <div class="rs-val" id="resultDuration">—</div>
+                    <div class="rs-label">Duration</div>
+                </div>
+                <div class="result-stat">
+                    <div class="rs-val" id="resultPeakMem">—</div>
+                    <div class="rs-label">Peak Memory</div>
+                </div>
+                <div class="result-stat">
+                    <div class="rs-val" id="resultCause">—</div>
+                    <div class="rs-label">Failure Cause</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            Built for GitHub &mdash; Open source stress testing.<br>
+            No data is sent anywhere. Everything runs locally in your browser.
+        </div>
+    </div>
+
+<script>
+/* ================================================================
+   STRESS TEST ENGINE
+   ================================================================ */
+
+// ── State ──
+const S = {
+    running: false,
+    level: 0,
+    maxLevel: 100,
+    phase: 0,
+    elapsed: 0,
+    score: 0,
+    fps: 0,
+    frameTime: 0,
+    minFps: Infinity,
+    maxFrameTime: 0,
+    peakMem: 0,
+    cpuLoad: 0,
+    startTime: 0,
+    animFrame: null,
+    testInterval: null,
+    timerInterval: null,
+    workerPool: [],
+    memoryBlocks: [],
+    overlayCtx: null,
+    vizCtx: null,
+    particles: [],
+    vizWave: [],
+    failureCause: '',
+    lastFrameTime: performance.now(),
+    frameCount: 0,
+    fpsAccum: 0,
+};
+
+// ── DOM refs ──
+const $ = id => document.getElementById(id);
+const btnStart = $('btnStart');
+const btnStop = $('btnStop');
+const btnReset = $('btnReset');
+const logArea = $('logArea');
+const vizCanvas = $('vizCanvas');
+const overlayCanvas = $('overlayCanvas');
+
+// ── Init canvases ──
+function initCanvases() {
+    const vizRect = vizCanvas.parentElement.getBoundingClientRect();
+    vizCanvas.width = vizRect.width * devicePixelRatio;
+    vizCanvas.height = vizRect.height * devicePixelRatio;
+    S.vizCtx = vizCanvas.getContext('2d');
+    S.vizCtx.scale(devicePixelRatio, devicePixelRatio);
+
+    overlayCanvas.width = window.innerWidth * devicePixelRatio;
+    overlayCanvas.height = window.innerHeight * devicePixelRatio;
+    S.overlayCtx = overlayCanvas.getContext('2d');
+    S.overlayCtx.scale(devicePixelRatio, devicePixelRatio);
+
+    window.addEventListener('resize', () => {
+        const r = vizCanvas.parentElement.getBoundingClientRect();
+        vizCanvas.width = r.width * devicePixelRatio;
+        vizCanvas.height = r.height * devicePixelRatio;
+        S.vizCtx = vizCanvas.getContext('2d');
+        S.vizCtx.scale(devicePixelRatio, devicePixelRatio);
+
+        overlayCanvas.width = window.innerWidth * devicePixelRatio;
+        overlayCanvas.height = window.innerHeight * devicePixelRatio;
+        S.overlayCtx = overlayCanvas.getContext('2d');
+        S.overlayCtx.scale(devicePixelRatio, devicePixelRatio);
+    });
+
+    // Pre-generate viz wave points
+    for (let i = 0; i < 200; i++) {
+        S.vizWave.push({ y: 0, target: 0, vel: 0 });
+    }
+}
+
+// ── Logging ──
+function log(msg, type = 'info') {
+    const now = new Date();
+    const ts = now.toTimeString().slice(0, 8);
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    entry.innerHTML = `<span class="log-time">${ts}</span><span class="log-msg ${type}">${msg}</span>`;
+    logArea.appendChild(entry);
+    logArea.scrollTop = logArea.scrollHeight;
+
+    // Keep log size reasonable
+    while (logArea.children.length > 300) {
+        logArea.removeChild(logArea.firstChild);
+    }
+}
+
+// ── Toast ──
+let toastTimer = null;
+function toast(msg, type = 'info') {
+    const el = $('toast');
+    el.textContent = msg;
+    el.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ── Phase bar update ──
+function updatePhaseBar(phase) {
+    S.phase = phase;
+    document.querySelectorAll('.phase-seg').forEach(seg => {
+        const p = parseInt(seg.dataset.phase);
+        seg.classList.toggle('done', p < phase);
+        seg.classList.toggle('active', p === phase);
+    });
+}
+
+// ── Level ring update ──
+function updateLevel(level) {
+    S.level = level;
+    const pct = level / S.maxLevel;
+    const circumference = 2 * Math.PI * 30; // r=30
+    const offset = circumference * (1 - pct);
+    const ring = $('levelRing');
+    ring.style.strokeDashoffset = offset;
+
+    // Color transition
+    if (pct < 0.3) ring.style.stroke = 'var(--success)';
+    else if (pct < 0.6) ring.style.stroke = 'var(--accent)';
+    else if (pct < 0.85) ring.style.stroke = 'var(--warning)';
+    else ring.style.stroke = 'var(--danger)';
+
+    $('levelNum').textContent = level;
+
+    // Level descriptions
+    const titles = [
+        [0, 'Idle', 'Press start to begin the stress test.'],
+        [5, 'Warm-Up', 'Light calculations — getting things started.'],
+        [15, 'Getting Serious', 'Noticeable CPU work begins.'],
+        [25, 'Heating Up', 'GPU particles and memory allocations ramping.'],
+        [40, 'Workload', 'Significant stress — frame drops may appear.'],
+        [55, 'Heavy Load', 'Your device is working hard now.'],
+        [70, 'Critical', 'Performance degradation likely.'],
+        [85, 'Extreme', 'Only the strongest devices survive.'],
+        [95, 'Breaking Point', 'System is on the verge of collapse.'],
+        [100, 'Overload', 'Maximum stress — device failure imminent.'],
+    ];
+
+    let titleData = titles[0];
+    for (const t of titles) {
+        if (level >= t[0]) titleData = t;
+    }
+    $('levelTitle').textContent = `${titleData[1]} — Level ${level}`;
+    $('levelDesc').textContent = titleData[2];
+
+    // Device struggling animation
+    const container = $('mainContainer');
+    if (pct > 0.7) {
+        container.classList.add('device-struggling');
+    } else {
+        container.classList.remove('device-struggling');
+    }
+}
+
+// ── FPS measurement ──
+function measureFps(now) {
+    const delta = now - S.lastFrameTime;
+    S.lastFrameTime = now;
+    S.frameCount++;
+    S.fpsAccum += delta;
+
+    if (S.fpsAccum >= 500) {
+        S.fps = Math.round((S.frameCount / S.fpsAccum) * 1000);
+        S.frameTime = (S.fpsAccum / S.frameCount).toFixed(1);
+        S.frameCount = 0;
+        S.fpsAccum = 0;
+
+        if (S.fps < S.minFps && S.running) S.minFps = S.fps;
+        if (parseFloat(S.frameTime) > S.maxFrameTime && S.running) {
+            S.maxFrameTime = parseFloat(S.frameTime);
+        }
+
+        updateFpsDisplay();
+    }
+}
+
+function updateFpsDisplay() {
+    $('statFps').textContent = S.fps || '—';
+    $('statFrameTime').textContent = S.frameTime || '—';
+
+    const fpsBar = $('fpsBarFill');
+    const pct = Math.min(100, (S.fps / 60) * 100);
+    fpsBar.style.width = pct + '%';
+    fpsBar.classList.toggle('warning', S.fps < 40 && S.fps >= 20);
+    fpsBar.classList.toggle('danger', S.fps < 20);
+}
+
+// ── Stress methods ──
+
+// CPU stress: compute-heavy workers using setTimeout chains
+function cpuStress(intensity) {
+    const count = Math.min(8, Math.ceil(intensity / 10));
+    for (let i = 0; i < count; i++) {
+        const worker = () => {
+            if (!S.running) return;
+            let sum = 0;
+            const ops = 100000 + intensity * 50000;
+            for (let j = 0; j < ops; j++) {
+                sum += Math.sqrt(j * Math.sin(j)) * Math.cos(j);
+            }
+            // Branch prediction stress
+            for (let j = 0; j < ops / 2; j++) {
+                if (j % 3 === 0) sum -= Math.tan(j);
+                else if (j % 5 === 0) sum += Math.log(j + 1);
+                else sum *= 0.9999;
+            }
+            setTimeout(worker, 10 + Math.random() * 20);
+        };
+        setTimeout(worker, i * 30);
+    }
+}
+
+// GPU stress: draw lots of particles on overlay canvas
+function gpuStress(intensity) {
+    const count = Math.min(2000, 100 + intensity * 40);
+    S.particles = [];
+    for (let i = 0; i < count; i++) {
+        S.particles.push({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            vx: (Math.random() - 0.5) * (2 + intensity * 0.3),
+            vy: (Math.random() - 0.5) * (2 + intensity * 0.3),
+            r: 2 + Math.random() * (3 + intensity * 0.1),
+            color: `hsl(${Math.random() * 360}, 70%, 60%)`,
+            life: 1,
+        });
+    }
+    $('stressOverlay').classList.add('active');
+}
+
+// Memory stress: allocate large arrays
+function memoryStress(intensity) {
+    const mb = Math.min(500, 10 + intensity * 8);
+    try {
+        const block = new Array(mb * 25000).fill(Math.random());
+        S.memoryBlocks.push(block);
+        S.peakMem = Math.max(S.peakMem, S.memoryBlocks.length * mb);
+        $('statMem').textContent = (S.memoryBlocks.length * mb).toFixed(0);
+        $('statMemSub').textContent = 'MB allocated';
+    } catch (e) {
+        log('Memory allocation failed — device is at limit!', 'error');
+    }
+}
+
+// ── Viz canvas rendering ──
+function renderViz() {
+    const ctx = S.vizCtx;
+    if (!ctx) return;
+
+    const w = vizCanvas.width / devicePixelRatio;
+    const h = vizCanvas.height / devicePixelRatio;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Background grid
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
+    const gridSize = 30;
+    for (let x = 0; x < w; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+    }
+    for (let y = 0; y < h; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+    }
+
+    // Waveform based on level
+    const waveCount = S.vizWave.length;
+    const step = w / (waveCount - 1);
+
+    for (let layer = 0; layer < 3; layer++) {
+        const alpha = 0.15 + layer * 0.1;
+        const speed = 1 + layer * 0.5;
+        const amp = S.level * 0.8 * (1 + layer * 0.3);
+
+        ctx.beginPath();
+        for (let i = 0; i < waveCount; i++) {
+            const wave = S.vizWave[i];
+            wave.target = Math.sin((i * 0.05) + (S.elapsed * speed * 0.003)) * amp
+                + Math.sin((i * 0.08) - (S.elapsed * speed * 0.005)) * amp * 0.5
+                + Math.sin((i * 0.12) + (S.elapsed * speed * 0.002)) * amp * 0.3;
+            wave.vel += (wave.target - wave.y) * 0.12;
+            wave.vel *= 0.88;
+            wave.y += wave.vel;
+
+            const x = i * step;
+            const y = h / 2 + wave.y + layer * 15;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+
+        const grad = ctx.createLinearGradient(0, 0, w, 0);
+        const hue = 260 + layer * 30 + S.level;
+        grad.addColorStop(0, `hsla(${hue}, 70%, 60%, ${alpha})`);
+        grad.addColorStop(0.5, `hsla(${hue + 40}, 80%, 65%, ${alpha + 0.1})`);
+        grad.addColorStop(1, `hsla(${hue + 80}, 70%, 55%, ${alpha})`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2 + layer;
+        ctx.stroke();
+
+        // Fill under curve
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        const fillGrad = ctx.createLinearGradient(0, h / 2 - amp, 0, h);
+        fillGrad.addColorStop(0, `hsla(${hue}, 60%, 50%, 0.06)`);
+        fillGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = fillGrad;
+        ctx.fill();
+    }
+}
+
+// ── Overlay (particle GPU stress) render ──
+function renderOverlay() {
+    if (!S.running || !S.overlayCtx) return;
+    const ctx = S.overlayCtx;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    ctx.clearRect(0, 0, w, h);
+
+    for (const p of S.particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = 0.3 + (S.level / S.maxLevel) * 0.5;
+        ctx.fill();
+    }
+
+    // Connect nearby particles (expensive!)
+    if (S.level > 30) {
+        const maxDist = 60 + S.level;
+        ctx.globalAlpha = 0.05 + (S.level / S.maxLevel) * 0.08;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i < S.particles.length; i += 3) {
+            for (let j = i + 1; j < S.particles.length; j += 3) {
+                const dx = S.particles[i].x - S.particles[j].x;
+                const dy = S.particles[i].y - S.particles[j].y;
+                const dist = dx * dx + dy * dy;
+                if (dist < maxDist * maxDist) {
+                    ctx.beginPath();
+                    ctx.moveTo(S.particles[i].x, S.particles[i].y);
+                    ctx.lineTo(S.particles[j].x, S.particles[j].y);
+                    ctx.stroke();
+                }
+            }
+        }
+    }
+
+    ctx.globalAlpha = 1;
+}
+
+// ── Main animation loop ──
+function mainLoop(now) {
+    if (!S.running) return;
+
+    measureFps(now);
+    renderViz();
+    renderOverlay();
+    S.animFrame = requestAnimationFrame(mainLoop);
+}
+
+// ── Stress escalation ──
+function escalateStress() {
+    if (!S.running) return;
+
+    S.level = Math.min(S.maxLevel, S.level + 1);
+    updateLevel(S.level);
+
+    const mode = $('testMode').value;
+    const intensity = S.level;
+
+    // Update phase
+    const phase = Math.min(9, Math.floor(intensity / 10));
+    if (phase !== S.phase) updatePhaseBar(phase);
+
+    // CPU stress
+    if (mode === 'auto' || mode === 'cpu') {
+        cpuStress(intensity);
+        S.cpuLoad = Math.min(100, Math.round(intensity * 1.1));
+        $('statCpu').textContent = S.cpuLoad + '%';
+    }
+
+    // GPU stress
+    if ((mode === 'auto' || mode === 'gpu') && intensity % 3 === 0) {
+        gpuStress(intensity);
+    }
+
+    // Memory stress
+    if ((mode === 'auto' || mode === 'memory') && intensity % 5 === 0) {
+        memoryStress(intensity);
+    }
+
+    // Score
+    S.score += Math.round(intensity * (1 + S.fps / 100));
+    $('statScore').textContent = S.score.toLocaleString();
+
+    // Log milestones
+    if (S.level % 10 === 0) {
+        log(`Level ${S.level} — FPS: ${S.fps}, Frame: ${S.frameTime}ms, Mem: ${$('statMem').textContent}MB`, 'info');
+    }
+
+    // Milestone toasts
+    if (S.level === 25) toast('Getting warm! 🌡️', 'info');
+    if (S.level === 50) toast('Halfway — your device is sweating! 💦', 'warn');
+    if (S.level === 75) toast('Critical load! Almost there! ⚠️', 'warn');
+    if (S.level === 90) toast('BREAKING POINT! 💀', 'error');
+
+    // ── Auto-stop conditions ──
+    const fps = S.fps || 60;
+    const ft = parseFloat(S.frameTime) || 16;
+
+    // Stop if FPS drops dangerously low
+    if (fps < 5 && S.level > 15) {
+        stopTest('FPS collapsed — device cannot render frames');
+        return;
+    }
+
+    // Stop if frame time is absurd
+    if (ft > 500 && S.level > 20) {
+        stopTest('Frame time exceeded 500ms — system unresponsive');
+        return;
+    }
+
+    // Stop if memory allocation fails
+    if (S.memoryBlocks.length > 0 && S.level > 30) {
+        try {
+            const probe = new Array(100000).fill(1);
+            probe.length = 0;
+        } catch (e) {
+            stopTest('Out of memory — allocation failed');
+            return;
+        }
+    }
+
+    // Gradually slow down interval at high levels (simulate more pressure)
+    if (S.level > 80) {
+        clearInterval(S.testInterval);
+        const nextDelay = Math.max(800, 2000 - S.level * 15);
+        S.testInterval = setInterval(escalateStress, nextDelay);
+    }
+}
+
+// ── Start test ──
+function startTest() {
+    if (S.running) return;
+
+    S.running = true;
+    S.level = 0;
+    S.score = 0;
+    S.minFps = Infinity;
+    S.maxFrameTime = 0;
+    S.peakMem = 0;
+    S.elapsed = 0;
+    S.memoryBlocks = [];
+    S.particles = [];
+    S.startTime = performance.now();
+    S.lastFrameTime = performance.now();
+    S.cpuLoad = 0;
+
+    btnStart.disabled = true;
+    btnStart.classList.add('loading');
+    btnStop.disabled = false;
+    btnReset.disabled = true;
+    $('resultsCard').classList.remove('visible');
+    $('mainContainer').classList.add('testing-active');
+
+    $('statFps').textContent = '—';
+    $('statFrameTime').textContent = '—';
+    $('statCpu').textContent = '—';
+    $('statMem').textContent = '0';
+    $('statScore').textContent = '0';
+
+    updateLevel(0);
+    updatePhaseBar(0);
+
+    log('Stress test initiated...', 'success');
+    log(`Mode: ${$('testMode').selectedOptions[0].text}`, 'dim');
+    log(`Screen: ${window.innerWidth}×${window.innerHeight} @ ${devicePixelRatio}x DPR`, 'dim');
+    log(`Platform: ${navigator.platform || 'Unknown'}`, 'dim');
+
+    // Start escalation
+    S.testInterval = setInterval(escalateStress, 2000);
+
+    // Timer
+    S.timerInterval = setInterval(() => {
+        if (!S.running) return;
+        S.elapsed = (performance.now() - S.startTime) / 1000;
+        const min = Math.floor(S.elapsed / 60);
+        const sec = Math.floor(S.elapsed % 60);
+        $('statTime').textContent = `${min}:${sec.toString().padStart(2, '0')}`;
+    }, 200);
+
+    // Start animation
+    S.animFrame = requestAnimationFrame(mainLoop);
+}
+
+// ── Stop test ──
+function stopTest(reason = 'Manual stop') {
+    if (!S.running) return;
+
+    S.running = false;
+    S.failureCause = reason;
+
+    clearInterval(S.testInterval);
+    clearInterval(S.timerInterval);
+    cancelAnimationFrame(S.animFrame);
+
+    btnStart.disabled = false;
+    btnStart.classList.remove('loading');
+    btnStop.disabled = true;
+    btnReset.disabled = false;
+    $('mainContainer').classList.remove('testing-active');
+    $('mainContainer').classList.remove('device-struggling');
+    $('stressOverlay').classList.remove('active');
+
+    log(`Test stopped: ${reason}`, 'error');
+    toast(`Test complete — ${reason}`, 'error');
+
+    // Free memory blocks
+    S.memoryBlocks = [];
+    S.particles = [];
+
+    showResults();
+}
+
+// ── Show results ──
+function showResults() {
+    const card = $('resultsCard');
+    card.classList.add('visible');
+
+    $('resultScore').textContent = S.score.toLocaleString();
+    $('resultMaxLevel').textContent = S.level;
+    $('resultMinFps').textContent = S.minFps === Infinity ? '—' : S.minFps;
+    $('resultMaxFrame').textContent = S.maxFrameTime ? S.maxFrameTime.toFixed(1) : '—';
+
+    const dur = S.elapsed;
+    const dMin = Math.floor(dur / 60);
+    const dSec = Math.floor(dur % 60);
+    $('resultDuration').textContent = `${dMin}:${dSec.toString().padStart(2, '0')}`;
+    $('resultPeakMem').textContent = S.peakMem ? S.peakMem.toFixed(0) + 'MB' : '—';
+    $('resultCause').textContent = S.failureCause || '—';
+
+    // Verdict
+    let verdict = '';
+    if (S.level < 10) verdict = '⚠️ Your device gave up very early. It may be underpowered or throttled.';
+    else if (S.level < 30) verdict = '📱 Modest performance. Good enough for light tasks.';
+    else if (S.level < 50) verdict = '💻 Decent performance. Handles most workloads.';
+    else if (S.level < 70) verdict = '🖥️ Strong performance! Above average device.';
+    else if (S.level < 90) verdict = '🔥 Excellent! Only premium hardware reaches here.';
+    else verdict = '🏆 LEGENDARY! Your device is an absolute beast!';
+
+    $('resultVerdict').textContent = verdict;
+
+    log('─'.repeat(40), 'dim');
+    log(`FINAL SCORE: ${S.score.toLocaleString()}`, 'success');
+    log(`Verdict: ${verdict}`, 'info');
+}
+
+// ── Reset ──
+function resetAll() {
+    stopTest('Reset');
+    S.level = 0;
+    S.score = 0;
+    S.elapsed = 0;
+    S.minFps = Infinity;
+    S.maxFrameTime = 0;
+    S.peakMem = 0;
+    S.cpuLoad = 0;
+    S.particles = [];
+    S.memoryBlocks = [];
+
+    updateLevel(0);
+    updatePhaseBar(0);
+    $('statFps').textContent = '—';
+    $('statFrameTime').textContent = '—';
+    $('statCpu').textContent = '—';
+    $('statMem').textContent = '—';
+    $('statScore').textContent = '0';
+    $('statTime').textContent = '0:00';
+    $('fpsBarFill').style.width = '0%';
+    $('resultsCard').classList.remove('visible');
+    logArea.innerHTML = '';
+
+    // Reset viz wave
+    S.vizWave.forEach(w => { w.y = 0; w.target = 0; w.vel = 0; });
+
+    log('Reset — ready for a new test.', 'dim');
+}
+
+// ── Tab switching ──
+function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+
+    if (tab === 'viz') {
+        $('tabViz').classList.add('active');
+        document.querySelectorAll('.tab-btn')[0].classList.add('active');
+    } else {
+        $('tabLog').classList.add('active');
+        document.querySelectorAll('.tab-btn')[1].classList.add('active');
+    }
+}
+
+// ── Init ──
+document.addEventListener('DOMContentLoaded', () => {
+    initCanvases();
+    log('Device Stress Test initialized.', 'dim');
+    log(`Device pixel ratio: ${devicePixelRatio}`, 'dim');
+    log('Ready. Press Start to begin.', 'success');
+
+    // Idle viz animation
+    function idleViz() {
+        if (!S.running) renderViz();
+        requestAnimationFrame(idleViz);
+    }
+    idleViz();
+});
+</script>
+</body>
+</html>
